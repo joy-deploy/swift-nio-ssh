@@ -45,7 +45,13 @@ internal struct UserAuthSignablePayload {
         newBuffer.writeSSHString(serviceName.utf8)
         newBuffer.writeSSHString("publickey".utf8)
         newBuffer.writeSSHBoolean(true)
-        newBuffer.writeSSHString(publicKey.keyPrefix)
+        // RFC 8332: RSA keys must advertise rsa-sha2-256 when signing with SHA-256.
+        let prefix = publicKey.keyPrefix
+        if prefix.elementsEqual("ssh-rsa".utf8) {
+            newBuffer.writeSSHString("rsa-sha2-256".utf8)
+        } else {
+            newBuffer.writeSSHString(prefix)
+        }
         newBuffer.writeCompositeSSHString { buffer in
             buffer.writeSSHHostKey(publicKey)
         }

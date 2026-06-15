@@ -691,7 +691,10 @@ extension ByteBuffer {
                         return nil
                     }
 
-                    guard algorithmName.readableBytesView.elementsEqual(publicKey.keyPrefix) else {
+                    // Accept both ssh-rsa and rsa-sha2-256 for RSA keys (RFC 8332).
+                    let algoMatch = algorithmName.readableBytesView.elementsEqual(publicKey.keyPrefix)
+                        || (publicKey.keyPrefix.elementsEqual("ssh-rsa".utf8) && algorithmName.readableBytesView.elementsEqual("rsa-sha2-256".utf8))
+                    guard algoMatch else {
                         throw NIOSSHError.invalidSSHMessage(reason: "algorithm and key mismatch in user auth request")
                     }
 
@@ -764,8 +767,10 @@ extension ByteBuffer {
                 return nil
             }
 
-            // Validate consistency here.
-            guard publicKeyType.readableBytesView.elementsEqual(publicKey.keyPrefix) else {
+            // Accept both ssh-rsa and rsa-sha2-256 for RSA keys (RFC 8332).
+            let typeMatch = publicKeyType.readableBytesView.elementsEqual(publicKey.keyPrefix)
+                || (publicKey.keyPrefix.elementsEqual("ssh-rsa".utf8) && publicKeyType.readableBytesView.elementsEqual("rsa-sha2-256".utf8))
+            guard typeMatch else {
                 throw NIOSSHError.invalidSSHMessage(reason: "inconsistent key type")
             }
 
@@ -1304,7 +1309,9 @@ extension ByteBuffer {
         case .publicKey(.known(key: let key, signature: let signature)):
             writtenBytes += self.writeSSHString("publickey".utf8)
             writtenBytes += self.writeSSHBoolean(signature != nil)
-            writtenBytes += self.writeSSHString(key.keyPrefix)
+            // RFC 8332: advertise rsa-sha2-256 for RSA keys.
+            let authAlgo = key.keyPrefix.elementsEqual("ssh-rsa".utf8) ? "rsa-sha2-256".utf8 : key.keyPrefix
+            writtenBytes += self.writeSSHString(authAlgo)
             writtenBytes += self.writeCompositeSSHString { buffer in
                 buffer.writeSSHHostKey(key)
             }

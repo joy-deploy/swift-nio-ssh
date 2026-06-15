@@ -525,7 +525,13 @@ extension SSHKeyExchangeStateMachine {
         let bundledAlgorithms = bundledServerHostKeyAlgorithms
         let customAlgorithms = NIOSSHPublicKey.customPublicKeyAlgorithms.map { Substring($0.publicKeyPrefix) }
 
-        return bundledAlgorithms + customAlgorithms
+        // Advertise rsa-sha2-256 alongside ssh-rsa so modern servers know
+        // we support SHA-256 signatures (RFC 8332).
+        var result = bundledAlgorithms + customAlgorithms
+        if customAlgorithms.contains("ssh-rsa") && !result.contains("rsa-sha2-256") {
+            result.append("rsa-sha2-256")
+        }
+        return result
     }
 }
 
